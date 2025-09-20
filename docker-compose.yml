@@ -1,0 +1,103 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d animal -h 127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+      start_period: 5s
+
+  auth-service:
+    build: ./auth-service
+    volumes:
+      - ./logs/auth-service:/var/log/auth-service
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SCHEMA: auth
+      JWT_ALG: RS256
+      JWT_ISS: https://auth.local
+      JWT_AUD: animal-api
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private.pem
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_PRIVATE_KEY_KID: "animal-key"
+      JWT_REFRESH_TTL_DAYS: "14"
+      JWT_REFRESH_PEPPER: "${JWT_REFRESH_PEPPER}"
+    secrets:
+      - jwt_private.pem
+      - jwt_public.pem
+    depends_on:
+      db:
+        condition: service_healthy
+
+  activity-service:
+    build: ./activity-service
+    volumes:
+      - ./logs/activity-service:/var/log/activity-service
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SCHEMA: activity
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  reward-service:
+    build: ./reward-service
+    volumes:
+      - ./logs/reward-service:/var/log/reward-service
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      SCHEMA: reward
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy 
+
+  api-gateway:
+    image: nginx:alpine
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./logs/api-gateway:/var/log/nginx
+    ports: ["8080:80"]
+    depends_on: [auth-service, activity-service, reward-service]
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq/
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 10s
+
+secrets:
+  jwt_private.pem:
+    file: ./secrets/jwt_private.pem
+  jwt_public.pem:
+    file: ./secrets/jwt_public.pem
+volumes:
+  pgdata:
+  rabbitmq_data:

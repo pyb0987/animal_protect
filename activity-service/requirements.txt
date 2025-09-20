@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+SQLAlchemy
+psycopg2-binary
+pydantic
+pydantic_settings
+alembic
+load_dotenv
+black
+ruff
+pika
+python-json-logger
+uuid

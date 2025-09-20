@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+passlib[argon2,bcrypt]
+SQLAlchemy
+psycopg2-binary
+pydantic[email]
+pydantic_settings
+alembic
+load_dotenv
+python-jose[cryptography]
+cryptography
+black
+ruff
+python-json-logger
+uuid

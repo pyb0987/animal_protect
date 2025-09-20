@@ -1,0 +1,11 @@
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+
+[tool.ruff]
+lint.select = ["E", "F", "I", "N", "UP"]
+line-length = 88
+lint.ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
